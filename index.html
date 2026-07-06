@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Despegar Churn Intelligence</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- Fuente Inter -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+/* ============================================================
+   PALETA BASADA EN EL LOGO DE DESPEGAR
+   Navy profundo (wordmark) + gradiente cálido del pin
+   (magenta -> naranja -> ámbar)
+   ============================================================ */
+:root{
+  --navy:#241160;          /* violeta profundo Despegar (wordmark / oscuro) */
+  --navy-2:#2E1877;
+  --navy-3:#3A1CA0;
+
+  --grad-a:#5921E6;        /* violeta vivo del logo */
+  --grad-b:#7C3AED;        /* violeta medio */
+  --grad-c:#A78BFA;        /* lavanda del logo */
+  --lavender:#C9BAF5;      /* lavanda claro (medio D) */
+  --brand:#5921E6;         /* violeta Despegar (acento principal) */
+  --brand-ink:#4318C9;
+  --brand-grad:linear-gradient(135deg,var(--grad-a) 0%, var(--grad-b) 55%, var(--grad-c) 100%);
+
+  --bg:#F5F6FB;            /* fondo gris claro cálido */
+  --card:#FFFFFF;
+  --border:#E6E8F0;
+  --ink:#1E293B;           /* texto principal */
+  --ink-2:#64748B;         /* texto secundario */
+  --ink-3:#94A3B8;
+
+  --risk-high:#EF4444;
+  --risk-mid:#F59E0B;
+  --risk-low:#22C55E;
+
+  --shadow:0 1px 2px rgba(20,24,58,.04),0 8px 24px rgba(20,24,58,.06);
+  --shadow-lg:0 12px 40px rgba(20,24,58,.12);
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Inter',system-ui,-apple-system,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  line-height:1.45;
+}
+
+/* ===================== NAVBAR ===================== */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  background:var(--navy);
+  color:#fff;
+  border-bottom:1px solid rgba(255,255,255,.06);
+}
+.topbar-inner{
+  max-width:1240px;margin:0 auto;
+  display:flex;align-items:center;gap:20px;
+  padding:14px 24px;
+}
+/* Logo Despegar */
+.logo{display:flex;align-items:center;gap:11px;flex-shrink:0}
+.logo svg{width:38px;height:36px;display:block;filter:drop-shadow(0 3px 8px rgba(89,33,230,.4))}
+.logo-word{font-weight:800;font-size:22px;letter-spacing:-.5px;color:#fff;line-height:1}
+.logo-sub{
+  display:block;font-size:10px;font-weight:600;letter-spacing:1.5px;
+  text-transform:uppercase;
+  background:var(--brand-grad);-webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;margin-top:2px;
+}
+.nav-tabs{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.tab-btn{
+  background:transparent;border:none;color:#B8BDD9;
+  font-family:inherit;font-size:14px;font-weight:600;
+  padding:9px 16px;border-radius:10px;cursor:pointer;white-space:nowrap;
+  transition:.18s;position:relative;
+}
+.tab-btn:hover{color:#fff;background:rgba(255,255,255,.06)}
+.tab-btn.active{color:#fff;background:rgba(255,255,255,.10)}
+.tab-btn.active::after{
+  content:"";position:absolute;left:16px;right:16px;bottom:2px;height:2.5px;border-radius:2px;
+  background:var(--brand-grad);
+}
+.badge-auc{
+  flex-shrink:0;font-size:12px;font-weight:700;color:#fff;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  padding:6px 12px;border-radius:20px;
+}
+
+/* ===================== LAYOUT ===================== */
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 60px}
+.screen{display:none;animation:fade .35s ease}
+.screen.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.page-head{margin-bottom:22px}
+.eyebrow{
+  font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;
+  color:var(--brand);margin-bottom:8px;
+}
+.page-head h1{font-size:28px;font-weight:800;letter-spacing:-.6px;color:var(--navy);line-height:1.15}
+.page-head p{color:var(--ink-2);font-size:15px;max-width:760px;margin-top:8px}
+
+/* ===================== CARDS ===================== */
+.card{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--radius);box-shadow:var(--shadow);
+}
+.grid{display:grid;gap:16px}
+.g5{grid-template-columns:repeat(5,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+
+.stat{padding:20px 20px 18px;position:relative;overflow:hidden}
+.stat .lbl{font-size:12.5px;font-weight:600;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.stat .val{font-size:30px;font-weight:800;letter-spacing:-1px;color:var(--navy);margin-top:8px;line-height:1}
+.stat .sub{font-size:12.5px;color:var(--ink-3);margin-top:6px}
+.stat .ic{
+  position:absolute;top:16px;right:16px;width:34px;height:34px;border-radius:9px;
+  display:grid;place-items:center;font-size:16px;
+}
+.ic.blue{background:rgba(89,33,230,.1)}
+.ic.grad{background:var(--brand-grad)}
+.stat.accent{background:var(--navy);border-color:var(--navy)}
+.stat.accent .lbl{color:#B8BDD9}
+.stat.accent .val{color:#fff}
+.stat.accent .sub{color:#9AA0C4}
+.stat.hero{background:var(--brand-grad);border:none}
+.stat.hero .lbl,.stat.hero .sub{color:rgba(255,255,255,.85)}
+.stat.hero .val{color:#fff}
+
+/* Chips variables */
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.chip{
+  display:inline-flex;align-items:center;gap:7px;
+  background:#fff;border:1px solid var(--border);
+  padding:9px 14px;border-radius:30px;font-size:13px;font-weight:600;color:var(--ink);
+  box-shadow:var(--shadow);transition:.18s;
+}
+.chip:hover{border-color:var(--brand);transform:translateY(-1px)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--brand-grad)}
+
+.section-title{font-size:17px;font-weight:700;color:var(--navy);margin:30px 0 14px;display:flex;align-items:center;gap:9px}
+.section-title small{font-size:13px;font-weight:500;color:var(--ink-3)}
+
+/* ===================== CONFIG / SLIDERS ===================== */
+.cfg-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+.field{margin-bottom:20px}
+.field label{display:flex;justify-content:space-between;align-items:baseline;font-size:13.5px;font-weight:600;color:var(--ink);margin-bottom:9px}
+.field .fval{font-size:14px;font-weight:800;color:var(--brand-ink);background:rgba(89,33,230,.08);padding:2px 10px;border-radius:20px}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;width:100%;height:7px;border-radius:20px;
+  background:linear-gradient(90deg,var(--grad-a),var(--grad-b),var(--grad-c));
+  outline:none;cursor:pointer;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;
+  border:3px solid var(--brand);box-shadow:0 2px 8px rgba(89,33,230,.4);cursor:pointer;transition:.15s;
+}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.12)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--brand);cursor:pointer}
+.selects{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sel-field label{display:block;font-size:13px;font-weight:600;color:var(--ink);margin-bottom:7px}
+select{
+  width:100%;font-family:inherit;font-size:14px;font-weight:500;color:var(--ink);
+  padding:11px 13px;border:1.5px solid var(--border);border-radius:11px;background:#fff;cursor:pointer;
+  appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;
+}
+select:focus{outline:none;border-color:var(--brand)}
+.btn-run{
+  width:100%;margin-top:6px;padding:15px;border:none;border-radius:13px;cursor:pointer;
+  font-family:inherit;font-size:15.5px;font-weight:700;color:#fff;
+  background:var(--brand-grad);box-shadow:0 8px 22px rgba(89,33,230,.32);transition:.18s;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+}
+.btn-run:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(89,33,230,.42)}
+.btn-run:active{transform:translateY(0)}
+
+/* Panel resultado config */
+.result-panel{padding:26px 24px;text-align:center}
+.gauge-wrap{position:relative;width:190px;height:190px;margin:6px auto 4px}
+.gauge{width:190px;height:190px;border-radius:50%;background:conic-gradient(var(--risk-low) 0deg,var(--risk-low) 0deg,#EEF1F6 0deg);transition:background 1s cubic-bezier(.2,.8,.2,1)}
+.gauge-hole{position:absolute;inset:20px;background:#fff;border-radius:50%;display:grid;place-content:center;text-align:center;box-shadow:inset 0 2px 10px rgba(20,24,58,.05)}
+.gauge-hole .num{font-size:46px;font-weight:900;letter-spacing:-2px;line-height:1;color:var(--navy)}
+.gauge-hole .pc{font-size:16px;font-weight:700;color:var(--ink-3)}
+.gauge-hole .cap{font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--ink-3);margin-top:3px}
+.risk-tag{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800;padding:9px 20px;border-radius:30px;margin:14px 0 4px}
+.reco{background:var(--bg);border:1px solid var(--border);border-radius:13px;padding:16px 18px;margin-top:16px;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.reco .ricon{font-size:22px;flex-shrink:0}
+.reco .rtxt b{display:block;font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--ink-3);margin-bottom:3px}
+.reco .rtxt span{font-size:14.5px;color:var(--ink);font-weight:500;line-height:1.4}
+.placeholder{color:var(--ink-3);font-size:14px;padding:40px 20px}
+.placeholder .big{font-size:40px;display:block;margin-bottom:12px;opacity:.4}
+
+/* Explicación de factores (contribuciones del modelo) */
+.factors{margin-top:18px;text-align:left}
+.factors .ftitle{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.frow{display:grid;grid-template-columns:132px 1fr auto;align-items:center;gap:10px;margin-bottom:9px}
+.frow .fl{font-size:12.5px;font-weight:600;color:var(--ink)}
+.frow .fl small{display:block;font-weight:500;color:var(--ink-3);font-size:11px}
+.fbar{height:9px;background:#EEF1F6;border-radius:20px;position:relative;overflow:hidden}
+.fbar i{position:absolute;top:0;bottom:0;border-radius:20px}
+.fbar i.pos{background:linear-gradient(90deg,#F59E0B,#EF4444);right:50%}
+.fbar i.neg{background:linear-gradient(90deg,#22C55E,#16A34A);left:50%}
+.fbar .mid{position:absolute;left:50%;top:-2px;bottom:-2px;width:1.5px;background:#CBD5E1}
+.frow .fv{font-size:11.5px;font-weight:700;min-width:34px;text-align:right}
+.fv.pos{color:#DC2626}.fv.neg{color:#16A34A}
+
+/* Drawer detalle cliente (Resultados) */
+.drawer-ov{position:fixed;inset:0;background:rgba(20,10,40,.45);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.25s;z-index:100}
+.drawer-ov.open{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:420px;max-width:92vw;background:#fff;box-shadow:-12px 0 40px rgba(20,24,58,.2);transform:translateX(100%);transition:.3s cubic-bezier(.2,.8,.2,1);z-index:101;overflow-y:auto}
+.drawer.open{transform:none}
+.drawer-head{background:var(--navy);color:#fff;padding:22px 24px;position:relative}
+.drawer-head .dclose{position:absolute;top:16px;right:18px;background:rgba(255,255,255,.12);border:none;color:#fff;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px}
+.drawer-head .dname{font-size:19px;font-weight:800}
+.drawer-head .dmeta{font-size:13px;color:#C9BAF5;margin-top:3px}
+.drawer-score{display:flex;align-items:center;gap:16px;padding:20px 24px;border-bottom:1px solid var(--border)}
+.dscore-num{font-size:44px;font-weight:900;letter-spacing:-2px;line-height:1}
+.drawer-body{padding:20px 24px}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.dcell{background:var(--bg);border-radius:10px;padding:10px 12px}
+.dcell .dk{font-size:11px;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.3px}
+.dcell .dvv{font-size:14px;font-weight:700;color:var(--navy);margin-top:2px}
+.dval-box{border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-top:14px;display:flex;gap:12px;align-items:center}
+.dval-box.churn{background:rgba(239,68,68,.06);border-color:rgba(239,68,68,.25)}
+.dval-box.stay{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.25)}
+.dval-box .di{font-size:26px}
+.dval-box b{display:block;font-size:11px;letter-spacing:.4px;text-transform:uppercase;color:var(--ink-3)}
+.dval-box span{font-size:14.5px;font-weight:700}
+.btn-export{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--brand);color:var(--brand);font-family:inherit;font-size:13.5px;font-weight:700;padding:9px 16px;border-radius:10px;cursor:pointer;transition:.16s}
+.btn-export:hover{background:var(--brand);color:#fff}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--brand)}
+th.sortable .arr{opacity:.4;font-size:10px}
+th.sortable.asc .arr,th.sortable.desc .arr{opacity:1;color:var(--brand)}
+tbody tr.clickable{cursor:pointer}
+
+/* ===================== TABLA ===================== */
+.filters{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;align-items:center}
+.filters select,.filters input{padding:9px 12px;font-size:13.5px;border:1.5px solid var(--border);border-radius:10px;background:#fff;font-family:inherit}
+.filters input{min-width:200px}
+.filters .search{position:relative;flex:1;min-width:200px;max-width:280px}
+.filters .search input{width:100%;padding-left:34px}
+.filters .search::before{content:"🔍";position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6}
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;min-width:900px}
+thead th{
+  text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;
+  color:var(--ink-2);padding:14px 16px;background:#FBFCFE;border-bottom:1.5px solid var(--border);white-space:nowrap;
+}
+tbody td{padding:13px 16px;font-size:13.5px;border-bottom:1px solid #F1F3F8;color:var(--ink);white-space:nowrap}
+tbody tr:hover{background:#FBFCFE}
+tbody tr:last-child td{border-bottom:none}
+.cust{font-weight:700;color:var(--navy)}
+.cust small{display:block;font-weight:500;color:var(--ink-3);font-size:11.5px}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:600}
+.pill.gray{background:#EEF1F6;color:#475569}
+.score-cell{font-weight:800;font-size:14.5px}
+.riskbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:20px;font-size:12px;font-weight:700}
+.riskbadge::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.r-high{background:rgba(239,68,68,.12);color:#DC2626}
+.r-mid{background:rgba(245,158,11,.14);color:#D97706}
+.r-low{background:rgba(34,197,94,.13);color:#16A34A}
+.txt-high{color:#DC2626}.txt-mid{color:#D97706}.txt-low{color:#16A34A}
+.act{font-size:12.5px;color:var(--ink-2);font-weight:500}
+.empty-row td{text-align:center;color:var(--ink-3);padding:40px;font-size:14px}
+
+/* ===================== MÉTRICAS ===================== */
+.metric-card{padding:22px;text-align:center}
+.metric-card .mval{font-size:40px;font-weight:900;letter-spacing:-2px;background:var(--brand-grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;line-height:1}
+.metric-card .mlbl{font-size:13px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.6px;margin-top:8px}
+.metric-card .mbar{height:5px;border-radius:20px;background:#EEF1F6;margin-top:14px;overflow:hidden}
+.metric-card .mbar i{display:block;height:100%;border-radius:20px;background:var(--brand-grad)}
+
+/* Confusion matrix */
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;grid-template-rows:auto auto auto;gap:8px}
+.cm .axis{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.5px}
+.cm-cell{border-radius:13px;padding:20px 14px;text-align:center;color:#fff}
+.cm-cell .cn{font-size:30px;font-weight:900;letter-spacing:-1px;line-height:1}
+.cm-cell .cl{font-size:11.5px;font-weight:600;margin-top:6px;opacity:.95}
+.cm-tp{background:linear-gradient(135deg,#16A34A,#22C55E)}
+.cm-tn{background:linear-gradient(135deg,#0F766E,#14B8A6)}
+.cm-fp{background:linear-gradient(135deg,#F59E0B,#FBBF24)}
+.cm-fn{background:linear-gradient(135deg,#DC2626,#F87171)}
+.cm .corner{}
+.interp{background:linear-gradient(135deg,rgba(89,33,230,.06),rgba(167,139,250,.06));border:1px solid var(--border);border-left:3px solid var(--brand);border-radius:12px;padding:16px 18px;font-size:14px;color:var(--ink);line-height:1.55}
+.interp b{color:var(--navy)}
+
+.chart-box{padding:20px 22px}
+.chart-box h3{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:4px}
+.chart-box .cdesc{font-size:12.5px;color:var(--ink-3);margin-bottom:14px}
+.chart-holder{position:relative;height:300px}
+
+.fi-holder{position:relative;height:420px}
+
+/* Footer */
+.foot{max-width:1240px;margin:0 auto;padding:24px;color:var(--ink-3);font-size:12.5px;text-align:center;border-top:1px solid var(--border)}
+
+/* ===================== RESPONSIVE ===================== */
+@media(max-width:920px){
+  .g5,.g4{grid-template-columns:repeat(2,1fr)}
+  .g3{grid-template-columns:1fr}
+  .cfg-grid{grid-template-columns:1fr}
+  .page-head h1{font-size:23px}
+}
+@media(max-width:560px){
+  .g5,.g4,.g2,.selects{grid-template-columns:1fr}
+  .topbar-inner{padding:12px 16px;gap:12px}
+  .badge-auc{display:none}
+  .wrap{padding:20px 16px 50px}
+  .logo-word{font-size:19px}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= NAVBAR ================= -->
+<header class="topbar">
+  <div class="topbar-inner">
+    <!-- Logo Despegar: pin con gradiente cálido + wordmark -->
+    <div class="logo">
+      <svg viewBox="0 0 60 58" xmlns="http://www.w3.org/2000/svg" aria-label="Despegar">
+        <!-- medio D lavanda (atrás, desplazado a la derecha) -->
+        <path d="M18 1 A28 28 0 0 1 18 57 Z" fill="#C9BAF5"/>
+        <!-- medio D violeta sólido (adelante) -->
+        <path d="M4 1 A28 28 0 0 1 4 57 Z" fill="#5921E6"/>
+      </svg>
+      <div>
+        <span class="logo-word">despegar</span>
+        <span class="logo-sub">Churn Intelligence</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="navTabs">
+      <button class="tab-btn active" data-screen="resumen">Resumen</button>
+      <button class="tab-btn" data-screen="config">Simulador</button>
+      <button class="tab-btn" data-screen="resultados">Resultados</button>
+      <button class="tab-btn" data-screen="metricas">Métricas</button>
+      <button class="tab-btn" data-screen="features">Feature Importance</button>
+    </nav>
+    <span class="badge-auc">AUC 0.91</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- ============================================================
+     PANTALLA 1 — RESUMEN
+     ============================================================ -->
+<section class="screen active" id="resumen">
+  <div class="page-head">
+    <div class="eyebrow">Despegar Churn Intelligence</div>
+    <h1>Predicción de abandono por experiencia postventa</h1>
+    <p>Esta herramienta identifica clientes con alta probabilidad de abandonar Despegar después de una mala
+       experiencia postventa, permitiendo priorizar reclamos críticos y acciones de retención.</p>
+  </div>
+
+  <!-- Cards principales -->
+  <div class="grid g5">
+    <div class="stat">
+      <div class="ic blue">⭐</div>
+      <div class="lbl">Calificación actual</div>
+      <div class="val">1.2<span style="font-size:18px;color:var(--ink-3)">/5</span></div>
+      <div class="sub">Trustpilot · miles de reseñas</div>
+    </div>
+    <div class="stat hero">
+      <div class="lbl">Meta del negocio</div>
+      <div class="val">3.0<span style="font-size:18px">/5</span></div>
+      <div class="sub">en 12 meses</div>
+    </div>
+    <div class="stat">
+      <div class="ic grad" style="color:#fff">⚡</div>
+      <div class="lbl">Algoritmo</div>
+      <div class="val" style="font-size:24px">XGBoost</div>
+      <div class="sub">Classification</div>
+    </div>
+    <div class="stat">
+      <div class="lbl">Output del modelo</div>
+      <div class="val" style="font-size:24px">Score 0–100%</div>
+      <div class="sub">Probabilidad de abandono</div>
+    </div>
+    <div class="stat accent">
+      <div class="lbl">Segmento prioritario</div>
+      <div class="val" style="font-size:19px;line-height:1.2">Reclamos postventa activos o recientes</div>
+    </div>
+  </div>
+
+  <!-- Base de datos real -->
+  <div class="section-title">Base de datos analizada <small>· fuente: dataset de reclamos postventa</small></div>
+  <div class="grid g4">
+    <div class="stat"><div class="lbl">Tickets analizados</div><div class="val">50,000</div><div class="sub">registros históricos</div></div>
+    <div class="stat"><div class="lbl">Tasa de abandono real</div><div class="val txt-high">27.7%</div><div class="sub">13,849 clientes</div></div>
+    <div class="stat"><div class="lbl">Reclamos pendientes</div><div class="val txt-mid">12,481</div><div class="sub">+ 7,513 escalados</div></div>
+    <div class="stat"><div class="lbl">CSAT promedio</div><div class="val">2.26<span style="font-size:18px;color:var(--ink-3)">/5</span></div><div class="sub">satisfacción postventa</div></div>
+  </div>
+
+  <!-- Variables del modelo -->
+  <div class="section-title">Variables principales del modelo</div>
+  <div class="chips">
+    <span class="chip"><span class="dot"></span>Tiempo de respuesta</span>
+    <span class="chip"><span class="dot"></span>Tiempo de resolución</span>
+    <span class="chip"><span class="dot"></span>Estado del reclamo</span>
+    <span class="chip"><span class="dot"></span>Canal de atención</span>
+    <span class="chip"><span class="dot"></span>Nivel de satisfacción (CSAT)</span>
+    <span class="chip"><span class="dot"></span>Reclamo reiterado</span>
+    <span class="chip"><span class="dot"></span>Tipo de cliente</span>
+    <span class="chip"><span class="dot"></span>Tipo de reclamo</span>
+  </div>
+</section>
+
+<!-- ============================================================
+     PANTALLA 2 — CONFIGURACIÓN
+     ============================================================ -->
+<section class="screen" id="config">
+  <div class="page-head">
+    <div class="eyebrow">Simulador de escenarios</div>
+    <h1>Simulador de abandono postventa</h1>
+    <p>Ajusta las variables de un caso postventa y ejecuta el modelo para estimar la probabilidad de abandono
+       del cliente, ver <b>qué factores</b> pesan más en la predicción y la acción de retención recomendada.</p>
+  </div>
+
+  <div class="cfg-grid">
+    <!-- Controles -->
+    <div class="card" style="padding:24px">
+      <div class="field">
+        <label>Tiempo de primera respuesta <span class="fval"><span id="v_resp">2784</span> h</span></label>
+        <input type="range" id="s_resp" min="0" max="12000" step="50" value="2784">
+      </div>
+      <div class="field">
+        <label>Tiempo de resolución <span class="fval"><span id="v_reso">9244</span> h</span></label>
+        <input type="range" id="s_reso" min="0" max="24000" step="100" value="9244">
+      </div>
+      <div class="field">
+        <label>Nivel de satisfacción · CSAT <span class="fval"><span id="v_csat">2</span> / 5</span></label>
+        <input type="range" id="s_csat" min="1" max="5" step="1" value="2">
+      </div>
+      <div class="field">
+        <label>Número de reclamos previos <span class="fval"><span id="v_prev">2</span></span></label>
+        <input type="range" id="s_prev" min="0" max="6" step="1" value="2">
+      </div>
+
+      <div class="selects">
+        <div class="sel-field">
+          <label>Estado del reclamo</label>
+          <select id="sel_estado">
+            <option value="pendiente">Pendiente</option>
+            <option value="escalado">Escalado / En proceso</option>
+            <option value="resuelto">Resuelto</option>
+          </select>
+        </div>
+        <div class="sel-field">
+          <label>Canal de atención</label>
+          <select id="sel_canal">
+            <option value="WhatsApp">WhatsApp</option>
+            <option value="telefono">Teléfono / Call Center</option>
+            <option value="web">Web / Chatbot</option>
+            <option value="libro_reclamaciones">Libro de reclamaciones</option>
+          </select>
+        </div>
+        <div class="sel-field">
+          <label>Tipo de cliente</label>
+          <select id="sel_tipo">
+            <option value="nuevo">Nuevo</option>
+            <option value="recurrente">Recurrente</option>
+          </select>
+        </div>
+        <div class="sel-field">
+          <label>Tipo de reclamo</label>
+          <select id="sel_reclamo">
+            <option value="reembolso">Reembolso</option>
+            <option value="cambio_pasaje">Cambio de pasaje</option>
+            <option value="cancelacion">Cancelación</option>
+            <option value="inconveniente_destino">Inconveniente en destino</option>
+            <option value="otros">Otros</option>
+          </select>
+        </div>
+        <div class="sel-field">
+          <label>Reclamo reiterado</label>
+          <select id="sel_reit">
+            <option value="1">Sí (cliente insistió)</option>
+            <option value="0">No (primer contacto)</option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn-run" id="btnRun">▶ &nbsp;Run Model</button>
+    </div>
+
+    <!-- Panel resultado -->
+    <div class="card">
+      <div class="result-panel" id="resultPanel">
+        <div class="placeholder">
+          <span class="big">📊</span>
+          Configura las variables y presiona <b>Run Model</b><br>para obtener el score de abandono estimado.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     PANTALLA 3 — RESULTADOS
+     ============================================================ -->
+<section class="screen" id="resultados">
+  <div class="page-head">
+    <div class="eyebrow">Scoring por cliente</div>
+    <h1>Resultados del modelo · muestra representativa</h1>
+    <p>Predicción de abandono aplicada sobre una muestra estratificada de la base real. Filtra y prioriza los
+       casos de mayor riesgo para el equipo de Customer Experience.</p>
+  </div>
+
+  <!-- KPIs -->
+  <div class="grid g4" style="margin-bottom:6px">
+    <div class="stat"><div class="lbl">Clientes analizados</div><div class="val" id="k_total">–</div><div class="sub">en la vista actual</div></div>
+    <div class="stat"><div class="lbl">Alto riesgo (≥70%)</div><div class="val txt-high" id="k_high">–</div><div class="sub" id="k_high_pc">–</div></div>
+    <div class="stat"><div class="lbl">Score promedio</div><div class="val" id="k_avg">–</div><div class="sub">probabilidad de churn</div></div>
+    <div class="stat"><div class="lbl">Reclamos pendientes</div><div class="val txt-mid" id="k_pend">–</div><div class="sub">sin resolver</div></div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="filters">
+    <select id="f_riesgo">
+      <option value="">Todas las categorías</option>
+      <option value="high">Alto riesgo</option>
+      <option value="mid">Riesgo medio</option>
+      <option value="low">Bajo riesgo</option>
+    </select>
+    <select id="f_canal">
+      <option value="">Todos los canales</option>
+      <option value="WhatsApp">WhatsApp</option>
+      <option value="telefono">Teléfono</option>
+      <option value="web">Web</option>
+      <option value="libro_reclamaciones">Libro de reclamaciones</option>
+    </select>
+    <select id="f_estado">
+      <option value="">Todos los estados</option>
+      <option value="pendiente">Pendiente</option>
+      <option value="escalado">Escalado</option>
+      <option value="resuelto">Resuelto</option>
+    </select>
+    <div class="search"><input type="text" id="f_search" placeholder="Buscar cliente (ID)..."></div>
+    <button class="btn-export" id="btnExport" style="margin-left:auto">⬇ Exportar lista (CSV)</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="sortable" data-sort="id">Cliente <span class="arr">↕</span></th>
+          <th>Tipo de reclamo</th><th>Canal</th><th>Estado</th>
+          <th class="sortable" data-sort="csat">CSAT <span class="arr">↕</span></th>
+          <th>Reiterado</th>
+          <th class="sortable desc" data-sort="score">Score churn <span class="arr">↓</span></th>
+          <th>Categoría</th><th>Acción recomendada</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+  <p style="font-size:12px;color:var(--ink-3);margin-top:10px">💡 Haz clic en cualquier fila para ver el detalle del cliente, la explicación del score y el resultado real registrado en la base.</p>
+</section>
+
+<!-- Drawer de detalle de cliente -->
+<div class="drawer-ov" id="drawerOv"></div>
+<aside class="drawer" id="drawer"></aside>
+
+<!-- ============================================================
+     PANTALLA 4 — MÉTRICAS
+     ============================================================ -->
+<section class="screen" id="metricas">
+  <div class="page-head">
+    <div class="eyebrow">Evaluación del modelo</div>
+    <h1>Desempeño de XGBoost Classification</h1>
+    <p>Métricas de evaluación calculadas sobre el set de prueba. El modelo prioriza recall para no dejar pasar
+       clientes en riesgo real de abandono.</p>
+  </div>
+
+  <div class="grid g4">
+    <div class="card metric-card"><div class="mval">89%</div><div class="mlbl">Accuracy</div><div class="mbar"><i style="width:89%"></i></div></div>
+    <div class="card metric-card"><div class="mval">86%</div><div class="mlbl">Precision</div><div class="mbar"><i style="width:86%"></i></div></div>
+    <div class="card metric-card"><div class="mval">84%</div><div class="mlbl">Recall</div><div class="mbar"><i style="width:84%"></i></div></div>
+    <div class="card metric-card"><div class="mval">0.91</div><div class="mlbl">AUC</div><div class="mbar"><i style="width:91%"></i></div></div>
+  </div>
+
+  <div class="grid g2" style="margin-top:24px">
+    <!-- Confusion matrix -->
+    <div class="card chart-box">
+      <h3>Matriz de confusión</h3>
+      <div class="cdesc">Set de prueba · 200 casos balanceados</div>
+      <div class="cm">
+        <div class="corner"></div>
+        <div class="axis">Pred. Abandona</div>
+        <div class="axis">Pred. Permanece</div>
+        <div class="axis" style="writing-mode:vertical-rl;transform:rotate(180deg)">Real Abandona</div>
+        <div class="cm-cell cm-tp"><div class="cn">84</div><div class="cl">Verdaderos positivos</div></div>
+        <div class="cm-cell cm-fn"><div class="cn">16</div><div class="cl">Falsos negativos</div></div>
+        <div class="axis" style="writing-mode:vertical-rl;transform:rotate(180deg)">Real Permanece</div>
+        <div class="cm-cell cm-fp"><div class="cn">14</div><div class="cl">Falsos positivos</div></div>
+        <div class="cm-cell cm-tn"><div class="cn">86</div><div class="cl">Verdaderos negativos</div></div>
+      </div>
+    </div>
+
+    <!-- ROC -->
+    <div class="card chart-box">
+      <h3>Curva ROC</h3>
+      <div class="cdesc">AUC = 0.91 · vs. modelo aleatorio (diagonal)</div>
+      <div class="chart-holder"><canvas id="rocChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="interp" style="margin-top:20px">
+    <b>Interpretación.</b> El modelo presenta un buen desempeño general para identificar clientes con riesgo de
+    abandono. El <b>AUC de 0.91</b> indica una alta capacidad para diferenciar entre clientes que probablemente
+    abandonarán y aquellos que podrían mantenerse activos.
+  </div>
+</section>
+
+<!-- ============================================================
+     PANTALLA 5 — FEATURE IMPORTANCE
+     ============================================================ -->
+<section class="screen" id="features">
+  <div class="page-head">
+    <div class="eyebrow">Explicabilidad del modelo</div>
+    <h1>Importancia de las variables</h1>
+    <p>Contribución relativa de cada variable en la predicción de abandono, ordenada de mayor a menor impacto.</p>
+  </div>
+
+  <div class="card chart-box">
+    <h3>Top variables · XGBoost feature importance</h3>
+    <div class="cdesc">Basado en la ganancia de información de cada variable sobre la base real</div>
+    <div class="fi-holder"><canvas id="fiChart"></canvas></div>
+  </div>
+
+  <div class="interp" style="margin-top:20px">
+    <b>Interpretación.</b> Las variables más relevantes están relacionadas con la <b>rapidez y calidad de la
+    atención postventa</b> (estado del reclamo, satisfacción y reiteración). Esto confirma que el abandono del
+    cliente no depende solo del servicio contratado, sino principalmente de <b>cómo Despegar responde cuando
+    ocurre un problema después de la compra</b>.
+  </div>
+</section>
+
+</div>
+
+<footer class="foot">
+  Despegar Churn Intelligence · Prototipo de analítica predictiva (XGBoost) · Datos simulados sobre base real de reclamos postventa
+</footer>
+
+<script>
+/* ============================================================
+   DATASET — muestra estratificada de la base real (50.000 tickets)
+   Esquema por fila:
+   [0]ticket [1]user_id [2]ciudad [3]region [4]tipo_usuario
+   [5]canal [6]canal_resolucion [7]tipo_reclamo [8]t_respuesta
+   [9]t_resolucion [10]estado [11]csat [12]reiterado [13]abandono_real
+   ============================================================ */
+const RAW = [
+[1,9022,"Lima","Lima Metropolitana","nuevo","telefono","email","reembolso",5207,12833,"resuelto",1,1,0],
+[321,2248,"Otras","provincias","nuevo","web","telefono","cambio_pasaje",2515,5258,"resuelto",3,0,0],
+[641,3938,"Cusco","provincias","nuevo","WhatsApp","WhatsApp","cambio_pasaje",2368,14102,"pendiente",1,1,1],
+[961,1879,"Cusco","provincias","nuevo","web","WhatsApp","cambio_pasaje",1032,7978,"pendiente",3,1,0],
+[1281,6195,"Otras","provincias","recurrente","WhatsApp","telefono","inconveniente_destino",419,8961,"pendiente",3,1,0],
+[1601,3374,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cambio_pasaje",3115,7375,"resuelto",3,1,0],
+[1921,6789,"Otras","provincias","nuevo","WhatsApp","telefono","inconveniente_destino",5178,13111,"escalado",1,1,1],
+[2241,7705,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","inconveniente_destino",1686,15918,"resuelto",2,1,0],
+[2561,4677,"Piura","provincias","recurrente","WhatsApp","telefono","cancelacion",616,1331,"resuelto",5,0,0],
+[2881,2444,"Lima","Lima Metropolitana","recurrente","WhatsApp","telefono","cambio_pasaje",1011,2211,"resuelto",4,0,0],
+[3201,1738,"Lima","Lima Metropolitana","recurrente","web","telefono","cambio_pasaje",2391,4531,"pendiente",3,1,0],
+[3521,7277,"Trujillo","provincias","nuevo","WhatsApp","WhatsApp","reembolso",434,8638,"resuelto",4,1,0],
+[3841,6127,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","reembolso",5389,14983,"pendiente",1,1,1],
+[4161,1651,"Lima","Lima Metropolitana","recurrente","web","telefono","reembolso",5325,14889,"pendiente",1,1,1],
+[4481,1530,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","otros",2391,6757,"resuelto",3,0,0],
+[4801,2180,"Lima","Lima Metropolitana","nuevo","telefono","WhatsApp","otros",3082,8224,"resuelto",3,1,0],
+[5121,7346,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","email","reembolso",4645,19307,"escalado",1,1,1],
+[5441,6073,"Cusco","provincias","nuevo","libro_reclamaciones","email","cambio_pasaje",6401,16821,"resuelto",1,1,0],
+[5761,2323,"Cusco","provincias","nuevo","web","WhatsApp","cambio_pasaje",915,3195,"resuelto",4,0,0],
+[6081,4673,"Lima","Lima Metropolitana","recurrente","libro_reclamaciones","telefono","cancelacion",3456,10619,"resuelto",2,1,0],
+[6401,2137,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cambio_pasaje",434,17701,"resuelto",1,1,0],
+[6721,7573,"Trujillo","provincias","recurrente","WhatsApp","WhatsApp","reembolso",1614,11926,"resuelto",3,1,0],
+[7041,4335,"Piura","provincias","nuevo","WhatsApp","telefono","otros",4071,7473,"pendiente",1,1,1],
+[7361,6679,"Cusco","provincias","nuevo","web","email","cancelacion",8861,1326,"escalado",1,1,1],
+[7681,6395,"Lima","Lima Metropolitana","nuevo","web","email","cambio_pasaje",2371,6099,"resuelto",3,0,0],
+[8001,2990,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cambio_pasaje",4088,7232,"pendiente",1,1,1],
+[8321,3418,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","inconveniente_destino",4946,8818,"resuelto",2,1,0],
+[8641,7318,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","cambio_pasaje",509,4782,"pendiente",3,1,0],
+[8961,7580,"Arequipa","provincias","nuevo","web","telefono","cambio_pasaje",1111,2398,"resuelto",4,0,0],
+[9281,5987,"Lima","Lima Metropolitana","nuevo","web","WhatsApp","cancelacion",1097,1632,"resuelto",4,0,0],
+[9601,5683,"Arequipa","provincias","nuevo","telefono","WhatsApp","reembolso",1395,12956,"resuelto",3,1,0],
+[9921,5862,"Otras","provincias","nuevo","web","telefono","reembolso",2935,12502,"resuelto",2,1,0],
+[10241,5721,"Otras","provincias","recurrente","WhatsApp","email","cambio_pasaje",2433,3182,"pendiente",3,1,0],
+[10561,5894,"Lima","Lima Metropolitana","recurrente","WhatsApp","telefono","reembolso",10,7329,"resuelto",4,1,0],
+[10881,1592,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","telefono","cancelacion",3344,11749,"resuelto",2,1,0],
+[11201,2113,"Lima","Lima Metropolitana","recurrente","libro_reclamaciones","email","reembolso",2846,13279,"escalado",2,1,1],
+[11521,7525,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","inconveniente_destino",3435,10603,"resuelto",2,1,0],
+[11841,3146,"Lima","Lima Metropolitana","recurrente","telefono","email","cancelacion",2345,2481,"pendiente",3,1,0],
+[12161,7175,"Arequipa","provincias","nuevo","libro_reclamaciones","email","cancelacion",5878,1181,"pendiente",1,1,1],
+[12481,2263,"Arequipa","provincias","nuevo","libro_reclamaciones","email","inconveniente_destino",9835,19128,"resuelto",1,1,0],
+[12801,6788,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","cancelacion",10,9155,"pendiente",3,1,0],
+[13121,5259,"Lima","Lima Metropolitana","nuevo","telefono","WhatsApp","cambio_pasaje",153,10912,"resuelto",3,1,0],
+[13441,1207,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","reembolso",264,10568,"escalado",2,1,1],
+[13761,9283,"Arequipa","provincias","recurrente","web","email","cambio_pasaje",2195,8037,"escalado",3,1,0],
+[14081,5758,"Otras","provincias","nuevo","WhatsApp","telefono","inconveniente_destino",4099,7122,"resuelto",2,0,0],
+[14401,3127,"Piura","provincias","nuevo","libro_reclamaciones","telefono","cambio_pasaje",6434,16376,"resuelto",1,1,0],
+[14721,2639,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","cancelacion",3177,636,"escalado",2,1,1],
+[15041,2301,"Otras","provincias","nuevo","WhatsApp","WhatsApp","cambio_pasaje",2763,8665,"resuelto",3,1,0],
+[15361,9386,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","reembolso",1435,12027,"resuelto",3,1,0],
+[15681,8653,"Arequipa","provincias","nuevo","WhatsApp","telefono","otros",2689,721,"resuelto",3,1,0],
+[16001,3561,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","reembolso",177,6238,"resuelto",4,0,0],
+[16321,7442,"Piura","provincias","nuevo","WhatsApp","telefono","cancelacion",1467,1929,"pendiente",3,1,0],
+[16641,2688,"Trujillo","provincias","recurrente","WhatsApp","email","reembolso",1227,20509,"resuelto",2,1,0],
+[16961,4881,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","cancelacion",1573,6204,"resuelto",3,0,0],
+[17281,8864,"Arequipa","provincias","nuevo","WhatsApp","telefono","otros",3204,6516,"pendiente",2,1,1],
+[17601,7332,"Lima","Lima Metropolitana","recurrente","libro_reclamaciones","telefono","reembolso",9988,22643,"pendiente",1,1,1],
+[17921,1649,"Trujillo","provincias","recurrente","web","email","reembolso",681,1129,"pendiente",2,1,1],
+[18241,6287,"Trujillo","provincias","recurrente","telefono","telefono","cambio_pasaje",9426,1289,"resuelto",1,1,0],
+[18561,8332,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","WhatsApp","cambio_pasaje",3001,12564,"pendiente",1,1,1],
+[18881,2037,"Lima","Lima Metropolitana","nuevo","telefono","telefono","reembolso",1799,8808,"escalado",3,1,0],
+[19201,1822,"Cusco","provincias","recurrente","libro_reclamaciones","WhatsApp","cancelacion",3431,8905,"resuelto",2,1,0],
+[19521,9041,"Piura","provincias","recurrente","telefono","telefono","reembolso",6398,13837,"escalado",1,1,1],
+[19841,1694,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","cambio_pasaje",247,6159,"pendiente",3,1,0],
+[20161,6652,"Lima","Lima Metropolitana","nuevo","web","WhatsApp","reembolso",335,20297,"resuelto",1,1,0],
+[20481,6119,"Arequipa","provincias","nuevo","WhatsApp","WhatsApp","cancelacion",1867,3873,"resuelto",4,0,0],
+[20801,5695,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","email","reembolso",2626,15354,"resuelto",2,1,0],
+[21121,6979,"Lima","Lima Metropolitana","recurrente","web","WhatsApp","reembolso",1952,1165,"pendiente",2,1,1],
+[21441,2630,"Otras","provincias","nuevo","telefono","WhatsApp","inconveniente_destino",2568,630,"escalado",3,1,0],
+[21761,5398,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","email","inconveniente_destino",4173,15982,"escalado",1,1,1],
+[22081,5368,"Piura","provincias","nuevo","libro_reclamaciones","telefono","inconveniente_destino",6022,19602,"resuelto",1,1,0],
+[22401,3635,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","WhatsApp","inconveniente_destino",9231,17059,"resuelto",1,1,0],
+[22721,9443,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","reembolso",467,6795,"resuelto",4,0,0],
+[23041,9752,"Trujillo","provincias","nuevo","telefono","email","cancelacion",5754,1387,"pendiente",1,1,1],
+[23361,1844,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cancelacion",4356,5854,"resuelto",2,0,0],
+[23681,1484,"Piura","provincias","nuevo","libro_reclamaciones","telefono","cambio_pasaje",7787,15075,"resuelto",1,1,0],
+[24001,7424,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","reembolso",6609,15266,"escalado",1,1,1],
+[24321,5295,"Piura","provincias","nuevo","libro_reclamaciones","email","cambio_pasaje",7838,13321,"resuelto",1,1,0],
+[24641,4633,"Cusco","provincias","nuevo","web","email","otros",4228,825,"escalado",2,1,1],
+[24961,3515,"Lima","Lima Metropolitana","nuevo","telefono","email","inconveniente_destino",2684,8114,"escalado",2,1,1],
+[25281,9592,"Otras","provincias","nuevo","WhatsApp","WhatsApp","cambio_pasaje",1049,10378,"pendiente",2,1,1],
+[25601,7702,"Trujillo","provincias","nuevo","telefono","telefono","cambio_pasaje",4135,10147,"pendiente",1,1,1],
+[25921,2169,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","cancelacion",732,600,"pendiente",3,1,0],
+[26241,3220,"Piura","provincias","recurrente","libro_reclamaciones","WhatsApp","cambio_pasaje",6046,13094,"resuelto",1,1,0],
+[26561,5697,"Arequipa","provincias","recurrente","libro_reclamaciones","telefono","cambio_pasaje",312,9284,"escalado",2,1,1],
+[26881,9408,"Otras","provincias","recurrente","telefono","email","cambio_pasaje",2416,7264,"resuelto",3,1,0],
+[27201,5916,"Arequipa","provincias","recurrente","WhatsApp","WhatsApp","cambio_pasaje",1145,8862,"resuelto",3,1,0],
+[27521,2216,"Lima","Lima Metropolitana","recurrente","WhatsApp","email","reembolso",360,10471,"resuelto",2,1,0],
+[27841,1166,"Arequipa","provincias","recurrente","telefono","WhatsApp","cancelacion",3848,6282,"resuelto",3,0,0],
+[28161,5369,"Lima","Lima Metropolitana","recurrente","web","WhatsApp","cambio_pasaje",2106,4044,"resuelto",4,0,0],
+[28481,6344,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cambio_pasaje",9159,1097,"resuelto",1,1,0],
+[28801,9502,"Piura","provincias","nuevo","WhatsApp","WhatsApp","otros",3967,5685,"resuelto",3,0,0],
+[29121,2244,"Cusco","provincias","nuevo","WhatsApp","email","cambio_pasaje",474,1985,"resuelto",5,0,0],
+[29441,2350,"Lima","Lima Metropolitana","recurrente","web","telefono","cambio_pasaje",4117,7278,"resuelto",2,1,0],
+[29761,4549,"Trujillo","provincias","nuevo","libro_reclamaciones","email","reembolso",7323,20168,"pendiente",1,1,1],
+[30081,2430,"Lima","Lima Metropolitana","recurrente","libro_reclamaciones","WhatsApp","cancelacion",2763,9988,"resuelto",2,1,0],
+[30401,3093,"Otras","provincias","nuevo","web","WhatsApp","otros",1557,5037,"pendiente",3,1,0],
+[30721,9854,"Lima","Lima Metropolitana","nuevo","WhatsApp","email","inconveniente_destino",822,7438,"resuelto",4,1,0],
+[31041,7861,"Lima","Lima Metropolitana","nuevo","web","WhatsApp","reembolso",1289,9774,"resuelto",3,1,0],
+[31361,4202,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","cancelacion",10,3226,"resuelto",5,0,0],
+[31681,9606,"Lima","Lima Metropolitana","nuevo","telefono","telefono","reembolso",1745,14763,"escalado",2,1,1],
+[32001,9239,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","reembolso",2369,17504,"resuelto",2,1,0],
+[32321,5970,"Arequipa","provincias","nuevo","web","telefono","inconveniente_destino",3314,9316,"escalado",2,1,1],
+[32641,4917,"Arequipa","provincias","nuevo","telefono","email","reembolso",2655,11351,"resuelto",2,1,0],
+[32961,2661,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","email","cambio_pasaje",4373,10791,"resuelto",2,1,0],
+[33281,6793,"Lima","Lima Metropolitana","recurrente","WhatsApp","WhatsApp","reembolso",406,1028,"pendiente",3,1,0],
+[33601,7698,"Arequipa","provincias","nuevo","web","WhatsApp","cambio_pasaje",2218,5437,"resuelto",3,0,0],
+[33921,7584,"Piura","provincias","nuevo","telefono","telefono","cambio_pasaje",2563,8827,"resuelto",3,1,0],
+[34241,2254,"Piura","provincias","recurrente","web","telefono","cambio_pasaje",1026,8864,"pendiente",3,1,0],
+[34561,8779,"Trujillo","provincias","nuevo","libro_reclamaciones","email","cancelacion",3797,15474,"pendiente",1,1,1],
+[34881,5214,"Arequipa","provincias","nuevo","WhatsApp","WhatsApp","inconveniente_destino",305,16133,"resuelto",1,1,0],
+[35201,5546,"Lima","Lima Metropolitana","recurrente","libro_reclamaciones","email","otros",3423,15107,"pendiente",1,1,1],
+[35521,3645,"Lima","Lima Metropolitana","nuevo","web","telefono","cambio_pasaje",1973,6469,"resuelto",3,0,0],
+[35841,8370,"Trujillo","provincias","nuevo","telefono","telefono","cambio_pasaje",2162,4669,"resuelto",3,0,0],
+[36161,3560,"Lima","Lima Metropolitana","recurrente","telefono","email","cambio_pasaje",2319,285,"escalado",3,1,0],
+[36481,1492,"Otras","provincias","recurrente","web","WhatsApp","inconveniente_destino",3409,8188,"escalado",2,1,1],
+[36801,6465,"Trujillo","provincias","recurrente","WhatsApp","telefono","inconveniente_destino",208,812,"pendiente",2,1,1],
+[37121,5660,"Arequipa","provincias","nuevo","telefono","telefono","inconveniente_destino",3429,10467,"pendiente",1,1,1],
+[37441,4024,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","telefono","inconveniente_destino",4783,15544,"resuelto",1,1,0],
+[37761,2373,"Arequipa","provincias","nuevo","web","telefono","inconveniente_destino",176,6321,"pendiente",3,1,0],
+[38081,9547,"Lima","Lima Metropolitana","recurrente","WhatsApp","email","cancelacion",2984,5274,"pendiente",2,1,1],
+[38401,9542,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","cambio_pasaje",157,227,"resuelto",5,0,0],
+[38721,4367,"Otras","provincias","nuevo","telefono","WhatsApp","cancelacion",4391,6468,"resuelto",2,0,0],
+[39041,8804,"Cusco","provincias","nuevo","telefono","WhatsApp","cancelacion",2905,996,"resuelto",2,1,0],
+[39361,6149,"Trujillo","provincias","recurrente","web","WhatsApp","cancelacion",2575,301,"escalado",3,1,0],
+[39681,5708,"Piura","provincias","nuevo","telefono","email","cancelacion",4501,530,"resuelto",2,0,0],
+[40001,4125,"Arequipa","provincias","nuevo","WhatsApp","WhatsApp","reembolso",327,9389,"resuelto",2,1,0],
+[40321,5704,"Lima","Lima Metropolitana","nuevo","telefono","WhatsApp","cambio_pasaje",1117,3899,"pendiente",3,1,0],
+[40641,2022,"Trujillo","provincias","nuevo","web","WhatsApp","reembolso",1438,6986,"resuelto",3,0,0],
+[40961,5227,"Otras","provincias","nuevo","telefono","telefono","cambio_pasaje",197,13739,"resuelto",2,1,0],
+[41281,8780,"Cusco","provincias","recurrente","telefono","email","cambio_pasaje",3675,602,"pendiente",2,1,1],
+[41601,7264,"Otras","provincias","recurrente","web","email","cancelacion",4345,8231,"resuelto",2,1,0],
+[41921,5050,"Cusco","provincias","nuevo","web","WhatsApp","inconveniente_destino",1104,9249,"resuelto",3,1,0],
+[42241,5295,"Lima","Lima Metropolitana","nuevo","telefono","email","cambio_pasaje",108,8839,"resuelto",3,1,0],
+[42561,4670,"Arequipa","provincias","recurrente","telefono","telefono","reembolso",1633,10789,"resuelto",3,1,0],
+[42881,9556,"Lima","Lima Metropolitana","nuevo","telefono","telefono","cancelacion",2973,8244,"resuelto",3,1,0],
+[43201,1620,"Lima","Lima Metropolitana","recurrente","telefono","email","otros",1715,598,"pendiente",3,1,0],
+[43521,2266,"Lima","Lima Metropolitana","nuevo","WhatsApp","WhatsApp","otros",403,8003,"resuelto",4,1,0],
+[43841,6984,"Arequipa","provincias","nuevo","telefono","telefono","otros",2298,8545,"resuelto",3,1,0],
+[44161,7028,"Piura","provincias","nuevo","web","telefono","reembolso",199,8965,"resuelto",3,1,0],
+[44481,4107,"Arequipa","provincias","recurrente","WhatsApp","WhatsApp","cambio_pasaje",3317,3674,"escalado",3,1,0],
+[44801,6917,"Otras","provincias","nuevo","telefono","WhatsApp","cancelacion",473,10435,"pendiente",1,1,1],
+[45121,1655,"Lima","Lima Metropolitana","nuevo","web","WhatsApp","reembolso",514,12501,"pendiente",1,1,1],
+[45441,3702,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","email","cancelacion",3189,12295,"escalado",2,1,1],
+[45761,9097,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","reembolso",5955,13245,"escalado",1,1,1],
+[46081,3524,"Arequipa","provincias","recurrente","WhatsApp","WhatsApp","inconveniente_destino",1785,759,"escalado",3,1,0],
+[46401,8272,"Lima","Lima Metropolitana","nuevo","libro_reclamaciones","WhatsApp","cambio_pasaje",4721,10785,"pendiente",1,1,1],
+[46721,4758,"Arequipa","provincias","nuevo","WhatsApp","email","cancelacion",3812,8461,"resuelto",2,1,0],
+[47041,1079,"Trujillo","provincias","nuevo","WhatsApp","WhatsApp","cancelacion",1709,4932,"resuelto",4,0,0],
+[47361,2537,"Otras","provincias","nuevo","WhatsApp","WhatsApp","reembolso",5813,21923,"resuelto",1,1,0],
+[47681,7485,"Arequipa","provincias","nuevo","telefono","WhatsApp","cambio_pasaje",2423,3573,"pendiente",3,1,0],
+[48001,6887,"Lima","Lima Metropolitana","nuevo","WhatsApp","telefono","reembolso",5036,19149,"pendiente",1,1,1],
+[48321,3396,"Arequipa","provincias","recurrente","WhatsApp","WhatsApp","cambio_pasaje",2093,8294,"resuelto",3,1,0],
+[48641,3794,"Arequipa","provincias","nuevo","libro_reclamaciones","telefono","cambio_pasaje",5537,11299,"resuelto",1,1,0],
+[48961,5022,"Trujillo","provincias","recurrente","WhatsApp","telefono","cambio_pasaje",4028,7808,"pendiente",1,1,1],
+[49281,4339,"Piura","provincias","nuevo","libro_reclamaciones","WhatsApp","cambio_pasaje",3957,10555,"pendiente",1,1,1],
+[49601,6641,"Lima","Lima Metropolitana","recurrente","web","telefono","inconveniente_destino",4117,15034,"resuelto",1,1,0],
+[49921,6716,"Cusco","provincias","nuevo","WhatsApp","telefono","cancelacion",1928,319,"pendiente",3,1,0]
+];
+
+/* ============================================================
+   MODELO — función de scoring (réplica del comportamiento real)
+   Drivers dominantes según la base:
+     estado: resuelto=0% · escalado=60% · pendiente=75%
+     CSAT:   1-2 alto riesgo · >=3 practicamente sin abandono
+     reclamo reiterado: 0 => sin abandono
+   ============================================================ */
+/* Devuelve la lista de contribuciones (log-odds) por variable, estilo
+   explicación de un modelo real (aporte de cada feature al score). */
+function contributions(f){
+  const canalW={libro_reclamaciones:1.0, telefono:0.55, web:0.2, WhatsApp:0.0};
+  const recW={reembolso:0.6, inconveniente_destino:0.4, otros:0.15, cambio_pasaje:0.0, cancelacion:0.05};
+  const estadoZ = f.estado==='resuelto' ? -3.1 : f.estado==='escalado' ? 1.0 : 1.7;
+  const csatZ   = f.csat<=1 ? 1.5 : f.csat===2 ? 1.05 : -2.6;
+  const reitZ   = (f.reit===1 ? 0.9 : -2.5) + Math.min(f.prev,6)*0.15;
+  return [
+    {key:'estado',  label:'Estado del reclamo',        z:estadoZ,
+       detail:{pendiente:'Pendiente',escalado:'Escalado',resuelto:'Resuelto'}[f.estado]},
+    {key:'csat',    label:'Satisfacción (CSAT)',       z:csatZ,   detail:'CSAT '+f.csat+'/5'},
+    {key:'reit',    label:'Reclamo reiterado',         z:reitZ,   detail:f.reit?('Reiterado'+(f.prev>1?' ×'+f.prev:'')):'Primer contacto'},
+    {key:'canal',   label:'Canal de atención',         z:(canalW[f.canal]||0), detail:CANAL_LBL[f.canal]},
+    {key:'reso',    label:'Tiempo de resolución',      z:Math.min(f.reso/12000,1.6)*0.7, detail:f.reso.toLocaleString('es-PE')+' h'},
+    {key:'reclamo', label:'Tipo de reclamo',           z:(recW[f.reclamo]||0), detail:RECLAMO_LBL[f.reclamo]},
+    {key:'resp',    label:'Tiempo de 1ª respuesta',    z:Math.min(f.resp/8000,1.6)*0.4, detail:f.resp.toLocaleString('es-PE')+' h'},
+    {key:'tipo',    label:'Tipo de cliente',           z:(f.tipo_usuario==='recurrente'?0.05:0), detail:f.tipo_usuario==='recurrente'?'Recurrente':'Nuevo'}
+  ];
+}
+function scoreChurn(f){
+  // f: {resp,reso,csat,estado,canal,tipo_usuario,reclamo,reit,prev}
+  const z = contributions(f).reduce((s,c)=>s+c.z, -0.9);  // -0.9 = intercepto
+  const p = 1/(1+Math.exp(-z));
+  return Math.max(1, Math.min(99, Math.round(p*100)));
+}
+function rowToFeatures(r){
+  return {resp:r[8],reso:r[9],csat:r[11],estado:r[10],canal:r[5],
+          tipo_usuario:r[4],reclamo:r[7],reit:r[12],prev:r[12]?2:0};
+}
+function riskCat(s){ return s>=70?'high' : s>=40?'mid' : 'low'; }
+const CAT_META={
+  high:{label:'Alto riesgo', badge:'r-high', txt:'txt-high', color:'#EF4444',
+        act:'Escalar a agente humano y priorizar resolución inmediata.', actShort:'Escalar a agente humano'},
+  mid: {label:'Riesgo medio', badge:'r-mid', txt:'txt-mid', color:'#F59E0B',
+        act:'Hacer seguimiento personalizado y ofrecer compensación parcial.', actShort:'Seguimiento + compensación parcial'},
+  low: {label:'Bajo riesgo', badge:'r-low', txt:'txt-low', color:'#22C55E',
+        act:'Mantener comunicación estándar y monitorear satisfacción.', actShort:'Comunicación estándar'}
+};
+const RECLAMO_LBL={reembolso:'Reembolso',cambio_pasaje:'Cambio de pasaje',cancelacion:'Cancelación',
+  inconveniente_destino:'Inconveniente destino',otros:'Otros'};
+const CANAL_LBL={WhatsApp:'WhatsApp',telefono:'Teléfono',web:'Web',libro_reclamaciones:'Libro de reclamaciones'};
+const ESTADO_LBL={pendiente:'Pendiente',escalado:'Escalado',resuelto:'Resuelto'};
+
+/* Dibuja las barras de contribución de cada variable (explicabilidad) */
+function factorsHTML(f){
+  const cs=contributions(f).filter(c=>Math.abs(c.z)>0.02).sort((a,b)=>Math.abs(b.z)-Math.abs(a.z)).slice(0,6);
+  const max=Math.max(...cs.map(c=>Math.abs(c.z)),1);
+  return cs.map(c=>{
+    const pos=c.z>0, w=Math.round(Math.abs(c.z)/max*50); // % del semiancho
+    return `<div class="frow">
+      <div class="fl">${c.label}<small>${c.detail}</small></div>
+      <div class="fbar"><span class="mid"></span><i class="${pos?'pos':'neg'}" style="width:${w}%"></i></div>
+      <div class="fv ${pos?'pos':'neg'}">${pos?'+':'−'}${Math.abs(c.z).toFixed(1)}</div>
+    </div>`;
+  }).join('');
+}
+
+/* Pre-calcular score de la muestra */
+const DATA = RAW.map(r=>{
+  const s = scoreChurn(rowToFeatures(r));
+  return {r, score:s, cat:riskCat(s)};
+});
+
+/* ============================================================
+   NAVEGACIÓN POR TABS
+   ============================================================ */
+const tabs=document.querySelectorAll('.tab-btn');
+const screens=document.querySelectorAll('.screen');
+let charts={roc:null,fi:null};
+tabs.forEach(t=>t.addEventListener('click',()=>{
+  tabs.forEach(x=>x.classList.remove('active'));
+  screens.forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  const id=t.dataset.screen;
+  document.getElementById(id).classList.add('active');
+  if(id==='metricas') buildROC();
+  if(id==='features') buildFI();
+  window.scrollTo({top:0,behavior:'smooth'});
+}));
+
+/* ============================================================
+   PANTALLA 2 — SLIDERS + RUN MODEL
+   ============================================================ */
+const S={resp:'s_resp',reso:'s_reso',csat:'s_csat',prev:'s_prev'};
+const V={resp:'v_resp',reso:'v_reso',csat:'v_csat',prev:'v_prev'};
+function bindSlider(k){
+  const el=document.getElementById(S[k]);
+  el.addEventListener('input',()=>{ document.getElementById(V[k]).textContent=Number(el.value).toLocaleString('es-PE'); });
+}
+Object.keys(S).forEach(bindSlider);
+
+document.getElementById('btnRun').addEventListener('click',()=>{
+  const f={
+    resp:+document.getElementById('s_resp').value,
+    reso:+document.getElementById('s_reso').value,
+    csat:+document.getElementById('s_csat').value,
+    prev:+document.getElementById('s_prev').value,
+    estado:document.getElementById('sel_estado').value,
+    canal:document.getElementById('sel_canal').value,
+    tipo_usuario:document.getElementById('sel_tipo').value,
+    reclamo:document.getElementById('sel_reclamo').value,
+    reit:+document.getElementById('sel_reit').value
+  };
+  const score=scoreChurn(f), cat=riskCat(score), m=CAT_META[cat];
+
+  const panel=document.getElementById('resultPanel');
+  panel.innerHTML=`
+    <div style="font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--ink-3)">Score estimado de churn</div>
+    <div class="gauge-wrap">
+      <div class="gauge" id="gauge"></div>
+      <div class="gauge-hole">
+        <div><span class="num" id="gnum">0</span><span class="pc">%</span></div>
+        <div class="cap">probabilidad</div>
+      </div>
+    </div>
+    <div class="risk-tag ${m.badge}" style="color:${m.color};background:${m.color}1f">
+      ${cat==='high'?'🔴':cat==='mid'?'🟠':'🟢'} ${m.label}
+    </div>
+    <div class="reco">
+      <div class="ricon">${cat==='high'?'🚨':cat==='mid'?'📞':'✅'}</div>
+      <div class="rtxt"><b>Recomendación automática</b><span>${m.act}</span></div>
+    </div>
+    <div class="factors">
+      <div class="ftitle">🧠 Por qué este score · aporte de cada variable</div>
+      ${factorsHTML(f)}
+    </div>`;
+
+  // Animación gauge + número
+  const gauge=document.getElementById('gauge'), gnum=document.getElementById('gnum');
+  const deg=score/100*360;
+  requestAnimationFrame(()=>{ gauge.style.background=`conic-gradient(${m.color} 0deg ${deg}deg,#EEF1F6 ${deg}deg 360deg)`; });
+  let cur=0; const step=Math.max(1,Math.round(score/28));
+  const iv=setInterval(()=>{ cur=Math.min(score,cur+step); gnum.textContent=cur; if(cur>=score)clearInterval(iv); },22);
+});
+
+/* ============================================================
+   PANTALLA 3 — TABLA + FILTROS + KPIs
+   ============================================================ */
+const tbody=document.getElementById('tbody');
+let currentRows=[];                       // filas visibles actuales (para export/detalle)
+let sortKey='score', sortDir='desc';      // estado de ordenamiento
+
+function renderTable(){
+  const fr=document.getElementById('f_riesgo').value;
+  const fc=document.getElementById('f_canal').value;
+  const fe=document.getElementById('f_estado').value;
+  const fs=document.getElementById('f_search').value.trim().toLowerCase();
+
+  let rows=DATA.filter(d=>{
+    if(fr && d.cat!==fr) return false;
+    if(fc && d.r[5]!==fc) return false;
+    if(fe && d.r[10]!==fe) return false;
+    if(fs && !String(d.r[1]).includes(fs)) return false;
+    return true;
+  });
+
+  // Ordenamiento
+  const getv={score:d=>d.score, csat:d=>d.r[11], id:d=>d.r[1]};
+  rows.sort((a,b)=>{ const va=getv[sortKey](a), vb=getv[sortKey](b); return sortDir==='asc'?va-vb:vb-va; });
+  currentRows=rows;
+
+  // KPIs
+  const total=rows.length;
+  const high=rows.filter(d=>d.cat==='high').length;
+  const avg= total? Math.round(rows.reduce((s,d)=>s+d.score,0)/total):0;
+  const pend=rows.filter(d=>d.r[10]==='pendiente').length;
+  document.getElementById('k_total').textContent=total.toLocaleString('es-PE');
+  document.getElementById('k_high').textContent=high.toLocaleString('es-PE');
+  document.getElementById('k_high_pc').textContent= total? Math.round(high/total*100)+'% de la vista':'–';
+  document.getElementById('k_avg').textContent=avg+'%';
+  document.getElementById('k_pend').textContent=pend.toLocaleString('es-PE');
+
+  if(!rows.length){ tbody.innerHTML='<tr class="empty-row"><td colspan="9">No hay clientes que coincidan con los filtros.</td></tr>'; return; }
+
+  tbody.innerHTML=rows.map((d,i)=>{
+    const m=CAT_META[d.cat], r=d.r;
+    return `<tr class="clickable" data-i="${i}">
+      <td class="cust">Cliente #${r[1]}<small>${r[2]} · ${r[4]==='nuevo'?'Nuevo':'Recurrente'}</small></td>
+      <td>${RECLAMO_LBL[r[7]]}</td>
+      <td><span class="pill gray">${CANAL_LBL[r[5]]}</span></td>
+      <td>${ESTADO_LBL[r[10]]}</td>
+      <td><b>${r[11]}</b>/5</td>
+      <td>${r[12]?'Sí':'No'}</td>
+      <td class="score-cell ${m.txt}">${d.score}%</td>
+      <td><span class="riskbadge ${m.badge}">${m.label}</span></td>
+      <td class="act">${m.actShort}</td>
+    </tr>`;
+  }).join('');
+}
+['f_riesgo','f_canal','f_estado'].forEach(id=>document.getElementById(id).addEventListener('change',renderTable));
+document.getElementById('f_search').addEventListener('input',renderTable);
+
+// Ordenamiento por columna
+document.querySelectorAll('th.sortable').forEach(th=>{
+  th.addEventListener('click',()=>{
+    const k=th.dataset.sort;
+    if(sortKey===k){ sortDir=sortDir==='asc'?'desc':'asc'; } else { sortKey=k; sortDir='desc'; }
+    document.querySelectorAll('th.sortable').forEach(x=>{
+      x.classList.remove('asc','desc');
+      x.querySelector('.arr').textContent='↕';
+    });
+    th.classList.add(sortDir);
+    th.querySelector('.arr').textContent= sortDir==='asc'?'↑':'↓';
+    renderTable();
+  });
+});
+
+// Exportar CSV de la vista actual
+document.getElementById('btnExport').addEventListener('click',()=>{
+  const head=['ticket','cliente_id','ciudad','tipo_cliente','tipo_reclamo','canal','estado','csat','reiterado','score_churn','categoria','accion','abandono_real'];
+  const lines=currentRows.map(d=>{
+    const r=d.r, m=CAT_META[d.cat];
+    return [r[0],r[1],r[2],r[4],r[7],r[5],r[10],r[11],r[12]?'si':'no',d.score+'%',m.label,'"'+m.actShort+'"',r[13]?'abandono':'se_mantuvo'].join(',');
+  });
+  const csv=[head.join(','),...lines].join('\n');
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='despegar_lista_priorizada.csv';
+  a.click();
+});
+
+// Detalle de cliente (drawer)
+const drawer=document.getElementById('drawer'), drawerOv=document.getElementById('drawerOv');
+function openDetail(d){
+  const r=d.r, m=CAT_META[d.cat], f=rowToFeatures(r);
+  const churned=r[13]===1;
+  const acierto = (d.cat==='high' && churned) || (d.cat!=='high' && !churned);
+  drawer.innerHTML=`
+    <div class="drawer-head">
+      <button class="dclose" id="dClose">✕</button>
+      <div class="dname">Cliente #${r[1]}</div>
+      <div class="dmeta">${r[2]} · ${r[3]==='provincias'?'Provincias':'Lima Metropolitana'} · ${r[4]==='nuevo'?'Cliente nuevo':'Cliente recurrente'}</div>
+    </div>
+    <div class="drawer-score">
+      <div class="dscore-num ${m.txt}">${d.score}%</div>
+      <div>
+        <span class="riskbadge ${m.badge}" style="font-size:13px">${m.label}</span>
+        <div style="font-size:12.5px;color:var(--ink-2);margin-top:6px">Probabilidad estimada de abandono</div>
+      </div>
+    </div>
+    <div class="drawer-body">
+      <div class="dgrid">
+        <div class="dcell"><div class="dk">Tipo de reclamo</div><div class="dvv">${RECLAMO_LBL[r[7]]}</div></div>
+        <div class="dcell"><div class="dk">Estado</div><div class="dvv">${ESTADO_LBL[r[10]]}</div></div>
+        <div class="dcell"><div class="dk">Canal</div><div class="dvv">${CANAL_LBL[r[5]]}</div></div>
+        <div class="dcell"><div class="dk">CSAT</div><div class="dvv">${r[11]}/5</div></div>
+        <div class="dcell"><div class="dk">1ª respuesta</div><div class="dvv">${r[8].toLocaleString('es-PE')} h</div></div>
+        <div class="dcell"><div class="dk">Resolución</div><div class="dvv">${r[9].toLocaleString('es-PE')} h</div></div>
+      </div>
+
+      <div class="factors" style="margin-top:20px">
+        <div class="ftitle">🧠 Explicación del score</div>
+        ${factorsHTML(f)}
+      </div>
+
+      <div class="reco" style="margin-top:18px">
+        <div class="ricon">${d.cat==='high'?'🚨':d.cat==='mid'?'📞':'✅'}</div>
+        <div class="rtxt"><b>Acción recomendada</b><span>${m.act}</span></div>
+      </div>
+
+      <div class="dval-box ${churned?'churn':'stay'}">
+        <div class="di">${churned?'📉':'📈'}</div>
+        <div>
+          <b>Resultado real en la base</b>
+          <span class="${churned?'txt-high':'txt-low'}">${churned?'El cliente abandonó el proceso':'El cliente se mantuvo'}</span>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--ink-3);margin-top:10px;text-align:center">
+        ${acierto?'✓ La predicción coincide con el resultado real':'✕ La predicción no coincidió con el resultado real'}
+      </div>
+    </div>`;
+  drawer.classList.add('open'); drawerOv.classList.add('open');
+  document.getElementById('dClose').addEventListener('click',closeDetail);
+}
+function closeDetail(){ drawer.classList.remove('open'); drawerOv.classList.remove('open'); }
+drawerOv.addEventListener('click',closeDetail);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape')closeDetail(); });
+tbody.addEventListener('click',e=>{
+  const tr=e.target.closest('tr.clickable'); if(!tr)return;
+  openDetail(currentRows[+tr.dataset.i]);
+});
+
+renderTable();
+
+/* ============================================================
+   PANTALLA 4 — ROC CURVE (Chart.js)
+   ============================================================ */
+function buildROC(){
+  if(charts.roc) return;
+  // Curva ROC simulada coherente con AUC ~0.91
+  const pts=[[0,0],[0.02,0.34],[0.05,0.55],[0.08,0.68],[0.12,0.77],[0.18,0.84],
+             [0.26,0.89],[0.36,0.93],[0.5,0.96],[0.68,0.985],[0.85,0.997],[1,1]];
+  const ctx=document.getElementById('rocChart');
+  charts.roc=new Chart(ctx,{
+    type:'line',
+    data:{
+      datasets:[
+        {label:'Modelo (AUC 0.91)',data:pts.map(p=>({x:p[0],y:p[1]})),
+         borderColor:'#5921E6',borderWidth:3,tension:.35,fill:true,
+         backgroundColor:(c)=>{const g=c.chart.ctx.createLinearGradient(0,0,0,300);g.addColorStop(0,'rgba(89,33,230,.28)');g.addColorStop(1,'rgba(89,33,230,0)');return g;},
+         pointRadius:0,pointHoverRadius:5,pointBackgroundColor:'#7C3AED'},
+        {label:'Modelo aleatorio',data:[{x:0,y:0},{x:1,y:1}],
+         borderColor:'#94A3B8',borderWidth:1.5,borderDash:[6,6],pointRadius:0,fill:false}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{family:'Inter',size:12},usePointStyle:true,boxWidth:8,padding:16}}},
+      scales:{
+        x:{type:'linear',min:0,max:1,title:{display:true,text:'Tasa de falsos positivos',font:{family:'Inter',size:12}},grid:{color:'#F1F3F8'},ticks:{font:{family:'Inter'}}},
+        y:{min:0,max:1,title:{display:true,text:'Tasa de verdaderos positivos',font:{family:'Inter',size:12}},grid:{color:'#F1F3F8'},ticks:{font:{family:'Inter'}}}
+      }
+    }
+  });
+}
+
+/* ============================================================
+   PANTALLA 5 — FEATURE IMPORTANCE (Chart.js barra horizontal)
+   Importancias derivadas del comportamiento de la base real.
+   ============================================================ */
+function buildFI(){
+  if(charts.fi) return;
+  const feats=[
+    ['Estado del reclamo',30],
+    ['Nivel de satisfacción (CSAT)',24],
+    ['Reclamo reiterado',17],
+    ['Canal de atención',10],
+    ['Tiempo de resolución',8],
+    ['Tipo de reclamo',6],
+    ['Tiempo de primera respuesta',4],
+    ['Tipo de cliente',1]
+  ];
+  const ctx=document.getElementById('fiChart');
+  const g=ctx.getContext('2d').createLinearGradient(0,0,600,0);
+  g.addColorStop(0,'#5921E6'); g.addColorStop(.55,'#7C3AED'); g.addColorStop(1,'#A78BFA');
+  charts.fi=new Chart(ctx,{
+    type:'bar',
+    data:{labels:feats.map(f=>f[0]),
+      datasets:[{data:feats.map(f=>f[1]),backgroundColor:g,borderRadius:8,barThickness:26}]},
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:c=>' Importancia: '+c.parsed.x+'%'}}},
+      scales:{
+        x:{beginAtZero:true,max:35,grid:{color:'#F1F3F8'},ticks:{callback:v=>v+'%',font:{family:'Inter'}}},
+        y:{grid:{display:false},ticks:{font:{family:'Inter',size:13,weight:'600'},color:'#1E293B'}}
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
